@@ -49,8 +49,15 @@ function deleteLast() {
   updateDisplay(currentValue);
 }
 
+function showError() {
+  currentValue = "";
+  updateDisplay("Error");
+  hasEvaluated = false;
+}
+
 function calculateResult() {
   if (currentValue === "") return;
+
   if (/[+\-*/]$/.test(currentValue)) {
     currentValue = currentValue.slice(0, -1);
   }
@@ -58,12 +65,51 @@ function calculateResult() {
   try {
     const normalized = currentValue.replace(/×/g, "*").replace(/÷/g, "/");
     const result = Function(`"use strict"; return (${normalized})`)();
-    currentValue = String(Number.isFinite(result) ? result : "0");
+
+    if (!Number.isFinite(result)) {
+      showError();
+      return;
+    }
+
+    currentValue = String(result);
     updateDisplay(currentValue);
     hasEvaluated = true;
   } catch {
-    updateDisplay("Error");
-    currentValue = "";
+    showError();
+  }
+}
+
+function handleKey(event) {
+  const key = event.key;
+
+  if (/^[0-9]$/.test(key)) {
+    appendDigit(key);
+    return;
+  }
+
+  if (key === ".") {
+    appendDigit(key);
+    return;
+  }
+
+  if (key === "+" || key === "-" || key === "*" || key === "/") {
+    appendOperator(key);
+    return;
+  }
+
+  if (key === "Enter" || key === "=") {
+    event.preventDefault();
+    calculateResult();
+    return;
+  }
+
+  if (key === "Backspace") {
+    deleteLast();
+    return;
+  }
+
+  if (key === "Escape" || key.toLowerCase() === "c" || key === "Delete") {
+    clearAll();
   }
 }
 
@@ -91,3 +137,5 @@ buttons.forEach((button) => {
     }
   });
 });
+
+document.addEventListener("keydown", handleKey);
