@@ -1,172 +1,166 @@
-﻿const display = document.getElementById("display");
-const buttons = document.querySelectorAll("[data-action]");
-let currentValue = "";
-let hasEvaluated = false;
+﻿(() => {
+  const display = document.getElementById("display");
+  const buttons = document.querySelectorAll("[data-action]");
+  let currentValue = "";
+  let hasEvaluated = false;
 
-function setDisplay(value) {
-  display.textContent = value || "0";
-}
+  const setDisplay = (value) => {
+    display.textContent = value || "0";
+  };
 
-function resetEvaluationState() {
-  hasEvaluated = false;
-}
+  const resetEvaluationState = () => {
+    hasEvaluated = false;
+  };
 
-function clearCurrentValue() {
-  currentValue = "";
-}
+  const clearCurrentValue = () => {
+    currentValue = "";
+  };
 
-function isOperatorKey(key) {
-  return ["+", "-", "*", "/"].includes(key);
-}
+  const isOperatorKey = (key) => ["+", "-", "*", "/"].includes(key);
 
-function endsWithOperator(value) {
-  return /[+\-*/]$/.test(value);
-}
+  const isDigitKey = (key) => /^[0-9]$/.test(key);
 
-function getLastNumberSegment(value) {
-  return value.split(/[+\-*/]/).pop();
-}
+  const endsWithOperator = (value) => /[+\-*/]$/.test(value);
 
-function normalizeExpression(value) {
-  return value.replace(/×/g, "*").replace(/÷/g, "/");
-}
+  const getLastNumberSegment = (value) => value.split(/[+\-*/]/).pop();
 
-function evaluateExpression(expression) {
-  return Function(`"use strict"; return (${expression})`)();
-}
+  const normalizeExpression = (value) => value.replace(/×/g, "*").replace(/÷/g, "/");
 
-function appendDigit(digit) {
-  if (hasEvaluated && !/[+\-*/.]/.test(digit)) {
+  const evaluateExpression = (expression) => Function(`"use strict"; return (${expression})`)();
+
+  const appendDigit = (digit) => {
+    if (hasEvaluated && !/[+\-*/.]/.test(digit)) {
+      clearCurrentValue();
+      resetEvaluationState();
+    }
+
+    if (digit === ".") {
+      const lastNumber = getLastNumberSegment(currentValue);
+      if (lastNumber.includes(".")) return;
+      if (lastNumber === "") {
+        currentValue += "0.";
+        setDisplay(currentValue);
+        return;
+      }
+    }
+
+    currentValue += digit;
+    setDisplay(currentValue);
+  };
+
+  const appendOperator = (operator) => {
+    if (currentValue === "") return;
+
+    if (endsWithOperator(currentValue)) {
+      currentValue = currentValue.slice(0, -1) + operator;
+    } else {
+      currentValue += operator;
+    }
+
+    resetEvaluationState();
+    setDisplay(currentValue);
+  };
+
+  const clearAll = () => {
     clearCurrentValue();
     resetEvaluationState();
-  }
+    setDisplay("0");
+  };
 
-  if (digit === ".") {
-    const lastNumber = getLastNumberSegment(currentValue);
-    if (lastNumber.includes(".")) return;
-    if (lastNumber === "") {
-      currentValue += "0.";
-      setDisplay(currentValue);
-      return;
-    }
-  }
-
-  currentValue += digit;
-  setDisplay(currentValue);
-}
-
-function appendOperator(operator) {
-  if (currentValue === "") return;
-
-  if (endsWithOperator(currentValue)) {
-    currentValue = currentValue.slice(0, -1) + operator;
-  } else {
-    currentValue += operator;
-  }
-
-  resetEvaluationState();
-  setDisplay(currentValue);
-}
-
-function clearAll() {
-  clearCurrentValue();
-  resetEvaluationState();
-  setDisplay("0");
-}
-
-function deleteLast() {
-  currentValue = currentValue.slice(0, -1);
-  setDisplay(currentValue);
-}
-
-function showError() {
-  clearCurrentValue();
-  resetEvaluationState();
-  setDisplay("Error");
-}
-
-function calculateResult() {
-  if (currentValue === "") return;
-
-  if (endsWithOperator(currentValue)) {
+  const deleteLast = () => {
     currentValue = currentValue.slice(0, -1);
-  }
+    setDisplay(currentValue);
+  };
 
-  const normalized = normalizeExpression(currentValue);
+  const showError = () => {
+    clearCurrentValue();
+    resetEvaluationState();
+    setDisplay("Error");
+  };
 
-  try {
-    const result = evaluateExpression(normalized);
+  const calculateResult = () => {
+    if (currentValue === "") return;
 
-    if (!Number.isFinite(result)) {
+    if (endsWithOperator(currentValue)) {
+      currentValue = currentValue.slice(0, -1);
+    }
+
+    const normalizedValue = normalizeExpression(currentValue);
+
+    try {
+      const result = evaluateExpression(normalizedValue);
+
+      if (!Number.isFinite(result)) {
+        showError();
+        return;
+      }
+
+      currentValue = String(result);
+      setDisplay(currentValue);
+      hasEvaluated = true;
+    } catch {
       showError();
+    }
+  };
+
+  const handleKeyboardInput = (event) => {
+    const key = event.key;
+
+    if (isDigitKey(key) || key === ".") {
+      appendDigit(key);
       return;
     }
 
-    currentValue = String(result);
-    setDisplay(currentValue);
-    hasEvaluated = true;
-  } catch {
-    showError();
-  }
-}
+    if (isOperatorKey(key)) {
+      appendOperator(key);
+      return;
+    }
 
-function handleKeyboardInput(event) {
-  const key = event.key;
-
-  if (/^[0-9]$/.test(key) || key === ".") {
-    appendDigit(key);
-    return;
-  }
-
-  if (isOperatorKey(key)) {
-    appendOperator(key);
-    return;
-  }
-
-  if (key === "Enter" || key === "=") {
-    event.preventDefault();
-    calculateResult();
-    return;
-  }
-
-  if (key === "Backspace") {
-    deleteLast();
-    return;
-  }
-
-  if (key === "Escape" || key === "Delete" || key.toLowerCase() === "c") {
-    clearAll();
-  }
-}
-
-function handleButtonAction(action, value) {
-  switch (action) {
-    case "digit":
-      appendDigit(value);
-      break;
-    case "operator":
-      appendOperator(value);
-      break;
-    case "clear":
-      clearAll();
-      break;
-    case "delete":
-      deleteLast();
-      break;
-    case "equals":
+    if (key === "Enter" || key === "=") {
+      event.preventDefault();
       calculateResult();
-      break;
-  }
-}
+      return;
+    }
 
-function bindButtonEvents() {
-  buttons.forEach((button) => {
-    const action = button.dataset.action;
-    const value = button.dataset.value;
+    if (key === "Backspace") {
+      deleteLast();
+      return;
+    }
 
-    button.addEventListener("click", () => handleButtonAction(action, value));
-  });
-}
+    if (key === "Escape" || key === "Delete" || key.toLowerCase() === "c") {
+      clearAll();
+    }
+  };
 
-bindButtonEvents();
-document.addEventListener("keydown", handleKeyboardInput);
+  const handleButtonAction = (action, value) => {
+    switch (action) {
+      case "digit":
+        appendDigit(value);
+        break;
+      case "operator":
+        appendOperator(value);
+        break;
+      case "clear":
+        clearAll();
+        break;
+      case "delete":
+        deleteLast();
+        break;
+      case "equals":
+        calculateResult();
+        break;
+    }
+  };
+
+  const bindButtonEvents = () => {
+    buttons.forEach((button) => {
+      const action = button.dataset.action;
+      const value = button.dataset.value;
+
+      button.addEventListener("click", () => handleButtonAction(action, value));
+    });
+  };
+
+  bindButtonEvents();
+  document.addEventListener("keydown", handleKeyboardInput);
+})();
